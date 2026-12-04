@@ -22,7 +22,7 @@ public:
 
 private:
     struct Region {
-        std::size_t x;
+        std::size_t x;      //代表子图相较于原图的偏移量(同时作为下标)、宽高(从 1 开始计数)
         std::size_t y;
         std::size_t width;
         std::size_t height;
@@ -41,7 +41,7 @@ private:
     static auto split(Region region) -> std::array<Region, 4>;
     auto restoreRegion(const Node& node, Region region, std::span<Pixel> pixels) const -> void;
 
-    std::size_t width_;
+    std::size_t width_;     //代表全图有多大
     std::size_t height_;
     std::size_t nodeCount_ = 0;
     std::size_t leafCount_ = 0;

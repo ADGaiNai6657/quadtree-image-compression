@@ -32,10 +32,11 @@ auto QuadTree<Pixel>::build(std::span<const Pixel> pixels,
     auto darkest = std::numeric_limits<Pixel>::max();
     Pixel brightest = 0;
     std::uint64_t sum = 0;
-    for (std::size_t y = region.y; y < region.y + region.height; ++y) {
+    for (std::size_t y = region.y; y < region.y + region.height; ++y) { //单位为行,一行行遍历子图
         const auto row = pixels.subspan(y * width_ + region.x, region.width);
-        for (const auto pixel : row) {
-            darkest = std::min(darkest, pixel);
+
+        for (const auto pixel : row) {  //遍历子图的一行
+            darkest = std::min(darkest, pixel); //0 - 255 越来越亮
             brightest = std::max(brightest, pixel);
             sum += pixel;
         }
@@ -43,15 +44,16 @@ auto QuadTree<Pixel>::build(std::span<const Pixel> pixels,
 
     // 灰度差严格小于阈值才停止，整数除法取均值的整数部分。
     if (static_cast<unsigned int>(brightest - darkest) < threshold) {
-        node->average = static_cast<Pixel>(sum / (region.width * region.height));
+        node -> average = static_cast<Pixel>(sum / (region.width * region.height));
         ++leafCount_;
         return node;
     }
 
+    //没有切分到阈值?接着递归拆分,直至找到
     const auto regions = split(region);
-    for (std::size_t i = 0; i < regions.size(); ++i) {
-        if (regions[i].width != 0 && regions[i].height != 0) {
-            node->children[i] = build(pixels, regions[i], threshold);
+    for (std::size_t i = 0; i < regions.size(); ++i) {  // 0 .. 3
+        if (regions[i].width != 0 && regions[i].height != 0) {  //当且仅当数据合法的时候尝试切分,切到0了直接return掉
+            node -> children[i] = build(pixels, regions[i], threshold);
         }
     }
     return node;
@@ -59,7 +61,7 @@ auto QuadTree<Pixel>::build(std::span<const Pixel> pixels,
 
 template <std::unsigned_integral Pixel>
 auto QuadTree<Pixel>::split(Region region) -> std::array<Region, 4> {
-    // 奇数尺寸的额外一行或一列归到上半部或左半部。
+    // 奇数尺寸的额外一行或一列由于丢失精度而归到上半部或左半部。
     const auto right = region.width / 2;
     const auto bottom = region.height / 2;
     const auto left = region.width - right;
