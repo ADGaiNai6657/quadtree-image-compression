@@ -26,7 +26,7 @@ auto QuadTree<Pixel>::build(std::span<const Pixel> pixels,
                             Region region,
                             const unsigned int threshold)
     -> std::unique_ptr<Node> {
-    auto node = std::make_unique<Node>();
+    auto node = std::make_unique<Node>();   //根节点
     ++nodeCount_;
 
     auto darkest = std::numeric_limits<Pixel>::max();

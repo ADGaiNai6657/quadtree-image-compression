@@ -13,6 +13,7 @@
 #include <vector>
 
 #include <opencv2/core/mat.hpp>
+#include <opencv2/core/utils/logger.hpp>
 #include <opencv2/imgcodecs.hpp>
 
 namespace fs = std::filesystem;
@@ -77,16 +78,16 @@ void processImage(const fs::path& inputPath, const fs::path& outputDirectory) {
         image = image.clone();
     }
     using Pixel = std::uint8_t;
-    const std::span<const Pixel> pixels(image.ptr<Pixel>(), image.total());
+    const std::span<const Pixel> pixels(image.ptr<Pixel>(), image.total()); //打包一张tif,使用打包过的pointer遍历tif中的每一个pixel
     fs::create_directories(outputDirectory);
 
     // 每个阈值都从同一幅原图重新建树、还原和保存。
     constexpr std::array thresholds{30U, 50U, 100U};
     for (const auto threshold : thresholds) {
         const QuadTree<Pixel> tree(pixels, image.cols, image.rows, threshold);
-        auto restored = tree.restore();
-        const cv::Mat restoredImage(image.rows, image.cols, CV_8UC1, restored.data());
-        const auto filename = inputPath.stem().string() + "-d" + std::to_string(threshold) + ".tif";
+        auto restored = tree.restore(); //处理一个tif
+        const cv::Mat restoredImage(image.rows, image.cols, CV_8UC1, restored.data());  //将一位数组打包成cv处理的二维数组
+        const auto filename = inputPath.stem().string() + "-d" + std::to_string(threshold) + ".tif";    //用于对外输出和命名输出的文件
         const auto outputPath = outputDirectory / filename;
         if (!cv::imwrite(outputPath.string(), restoredImage)) {
             throw std::runtime_error("无法保存图像 " + outputPath.string());
@@ -99,27 +100,36 @@ void processImage(const fs::path& inputPath, const fs::path& outputDirectory) {
 } // namespace
 
 int main(int argc, char* argv[]) {
+    cv::utils::logging::setLogLevel(cv::utils::logging::LOG_LEVEL_ERROR);
+
     // 输入非法，必须传入图片或目录路径，可选传入输出路径。
     if (argc < 2 || argc > 3) {
-        std::cerr << "用法 " << argv[0] << " <输入图像或目录> [输出目录，默认 output]\n";
+        std::cerr << "用法 " << argv[0] << " <输入图像或目录> [输出目录，默认在输入旁边生成 output]\n";
         return 1;
     }
 
     try {
         const fs::path inputPath = argv[1];
-        const fs::path outputDirectory = argc == 3 ? argv[2] : "output";
+        const bool inputIsDirectory = fs::is_directory(inputPath);
+        const bool inputIsRegularFile = fs::is_regular_file(inputPath);
+        if (!inputIsDirectory && !inputIsRegularFile) {
+            throw std::runtime_error("输入路径不存在或类型不支持 " + inputPath.string());
+        }
+
+        const fs::path outputDirectory = argc == 3
+            ? fs::path(argv[2])
+            : (inputIsDirectory ? inputPath / "output" : inputPath.parent_path() / "output");
+        std::cout << "输出目录: " << fs::absolute(outputDirectory).lexically_normal().string() << '\n';
 
         std::vector<fs::path> files;
         fs::path inputRoot;
 
-        if (fs::is_directory(inputPath)) {
+        if (inputIsDirectory) {
             inputRoot = inputPath;
             files = collectTiffFiles(inputPath);
             std::erase_if(files, [&](const fs::path& file) { return isWithin(file, outputDirectory); });
-        } else if (fs::is_regular_file(inputPath)) {
-            files.push_back(inputPath);
         } else {
-            throw std::runtime_error("输入路径不存在或类型不支持 " + inputPath.string());
+            files.push_back(inputPath);
         }
 
         if (files.empty()) {
