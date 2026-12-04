@@ -73,6 +73,7 @@ auto QuadTree<Pixel>::split(Region region) -> std::array<Region, 4> {
              {region.x + left, region.y + top, right, bottom}}};
 }
 
+//restoreRegion函数的重签名,打包处理一个.tif
 template <std::unsigned_integral Pixel>
 auto QuadTree<Pixel>::restore() const -> std::vector<Pixel> {
     std::vector<Pixel> pixels(width_ * height_);
@@ -82,15 +83,17 @@ auto QuadTree<Pixel>::restore() const -> std::vector<Pixel> {
 
 template <std::unsigned_integral Pixel>
 auto QuadTree<Pixel>::restoreRegion(const Node& node, Region region, std::span<Pixel> pixels) const -> void {
+    //传入节点,并判断是否为叶子结点.只要发生划分,由于运算性质,其左上角必然为非空.故此判断是否为叶子结点(没有发生划分).如果是叶子结点(左上角为空),average
     // 只要发生划分，左上象限就非空。叶子用同一个均值填满整个区域。
-    if (!node.children.front()) {
-        for (std::size_t y = region.y; y < region.y + region.height; ++y) {
-            auto row = pixels.subspan(y * width_ + region.x, region.width);
-            std::fill(row.begin(), row.end(), node.average);
+    if (!node.children.front()) {   //是叶子?
+        for (std::size_t y = region.y; y < region.y + region.height; ++y) { //行遍历
+            auto row = pixels.subspan(y * width_ + region.x, region.width); //拿到那一行子图的视图
+            std::fill(row.begin(), row.end(), node.average);    //是叶子? 使用average重新填充划分出来的子图
         }
         return;
     }
 
+    //不是叶子?进行切分,并递归,直至找到叶子
     const auto regions = split(region);
     for (std::size_t i = 0; i < regions.size(); ++i) {
         if (node.children[i]) {

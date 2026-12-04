@@ -12,6 +12,7 @@
 #include <opencv2/imgcodecs.hpp>
 
 int main(int argc, char* argv[]) {
+    //输入非法,必须传入图片路径,选择传入输出路径
     if (argc < 2 || argc > 3) {
         std::cerr << "用法 " << argv[0] << " <输入图像> [输出目录，默认 output]\n";
         return 1;
